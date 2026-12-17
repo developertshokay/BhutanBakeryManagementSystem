@@ -1,10 +1,14 @@
 "use client";
 
+import NextLink from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { OrderStatus } from "@/lib/demo-enums";
 import { formatOrderNo } from "@/lib/slug";
 import { createSeed, DEMO_VERSION } from "./seed";
 import { paymentSummary, uid } from "./logic";
+import { BasesProvider, DEMO_BASES, type Bases } from "./nav-shim";
+import { toast } from "./ui";
+import type { LiveResult } from "./live-types";
 import type {
   BakerySettings,
   CakeRequest,
@@ -25,7 +29,48 @@ import type {
 const KEY = "bakery-demo-state";
 
 type Draft = DemoState;
-type Ctx = ReturnType<typeof useActions> & { state: DemoState; me: Staff };
+type Actions = ReturnType<typeof useActions>;
+type Ctx = Actions & { state: DemoState; me: Staff; live: LiveInfo | null };
+
+/** Browser-only data that is never sent to the dashboard: the shopping cart and this browser's orders. */
+export type LocalBits = Pick<DemoState, "cart" | "myOrders">;
+
+/** Connects the screens to the real backend instead of the sample data. */
+export type LiveBackend = {
+  kind: "bakery" | "shop" | "admin";
+  bases: Bases;
+  /** localStorage key for the cart and "my orders" (shop only). */
+  localKey?: string;
+  load: (local: LocalBits) => Promise<LiveResult>;
+  call: (name: string, args: unknown[], createdId: string | undefined, extra: unknown, local: LocalBits) => Promise<LiveResult>;
+  trackOrder?: (orderNo: string, phone: string) => Promise<LiveResult>;
+  logout?: () => Promise<void>;
+};
+
+export type LiveInfo = {
+  kind: LiveBackend["kind"];
+  /** Track order (shop): adds the order to this browser and returns its token, or an error message. */
+  trackOrder?: (orderNo: string, phone: string) => Promise<{ token?: string; error?: string }>;
+  logout?: () => Promise<void>;
+};
+
+/** Which store actions run on the server, per part of the app. Everything else is browser-only. */
+const LIVE_ACTIONS: Record<LiveBackend["kind"], ReadonlySet<string>> = {
+  bakery: new Set([
+    "setOrderStatus", "assignOrder", "setInternalNotes", "sendQuote", "createCounterOrder",
+    "verifyPayment", "rejectPayment", "recordPayment", "refund",
+    "saveTask", "setTaskStatus", "deleteTask",
+    "saveProduct", "patchProduct", "addCategory", "renameCategory",
+    "addStock", "consumeStock", "saveIngredient", "saveSupplier",
+    "patchCustomer", "saveStaff", "saveSettings", "saveQr", "removeQr", "markAllRead",
+  ]),
+  shop: new Set(["placeOrder", "submitCakeRequest", "respondToQuote", "submitPayment"]),
+  admin: new Set(["setBakeryStatus", "registerBakery", "changePlan", "recordSubscriptionPayment", "markInvoicePaid", "setTicketStatus", "replyTicket"]),
+};
+/** Browser-only actions that stay available in the live app. */
+const LOCAL_ACTIONS = new Set(["addToCart", "setCartQty", "clearCart", "paymentSummary"]);
+
+const NOBODY: Staff = { id: "", name: "Guest", phone: "", role: "baker", active: true, branchId: "" };
 
 const DemoContext = createContext<Ctx | null>(null);
 const NowContext = createContext<number>(0);
@@ -41,11 +86,49 @@ export function useDemo(): Ctx {
   return ctx;
 }
 
-/** Renders only in the browser: demo data lives in localStorage. */
-export function DemoProvider({ children }: { children: ReactNode }) {
+function Spinner() {
+  return (
+    <div className="grid min-h-[60vh] flex-1 place-items-center">
+      <div className="size-8 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Loading" />
+    </div>
+  );
+}
+
+function readLocal(key?: string): LocalBits {
+  if (!key) return { cart: [], myOrders: [] };
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<LocalBits>;
+    return { cart: Array.isArray(v.cart) ? v.cart : [], myOrders: Array.isArray(v.myOrders) ? v.myOrders : [] };
+  } catch {
+    return { cart: [], myOrders: [] };
+  }
+}
+
+/**
+ * Renders only in the browser.
+ * - Without `live`: sample data kept in localStorage (the clickable demo).
+ * - With `live`: data comes from the database through server actions.
+ */
+export function DemoProvider({ children, live }: { children: ReactNode; live?: LiveBackend }) {
   const [state, setState] = useState<DemoState | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
+    if (live) {
+      let cancelled = false;
+      const local = readLocal(live.localKey);
+      live
+        .load(local)
+        .then((r) => {
+          if (cancelled) return;
+          if (r.state) setState({ ...r.state, ...local });
+          else setFailed(r.error ?? "Could not load.");
+        })
+        .catch(() => !cancelled && setFailed("Couldn't reach the server. Check your connection and reload."));
+      return () => {
+        cancelled = true;
+      };
+    }
     let initial: DemoState | null = null;
     try {
       const raw = localStorage.getItem(KEY);
@@ -58,42 +141,58 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loading browser-only storage once
     setState(initial ?? createSeed());
-  }, []);
+  }, [live]);
 
+  // Save: the whole demo, or (live) only the browser-only bits.
   useEffect(() => {
-    if (state) localStorage.setItem(KEY, JSON.stringify(state));
-  }, [state]);
+    if (!state) return;
+    if (!live) localStorage.setItem(KEY, JSON.stringify(state));
+    else if (live.localKey) localStorage.setItem(live.localKey, JSON.stringify({ cart: state.cart, myOrders: state.myOrders }));
+  }, [state, live]);
 
-  // Keep tabs in sync (e.g. shop in one tab, dashboard in another).
+  // Demo only: keep tabs in sync (e.g. shop in one tab, dashboard in another).
   useEffect(() => {
+    if (live) return;
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEY && e.newValue) setState(JSON.parse(e.newValue));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [live]);
 
-  if (!state) {
+  if (failed) {
     return (
-      <div className="grid min-h-[60vh] flex-1 place-items-center">
-        <div className="size-8 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Loading" />
+      <div className="grid min-h-[60vh] flex-1 place-items-center px-6 text-center">
+        <div>
+          <p className="font-medium">{failed}</p>
+          {live?.kind !== "shop" ? (
+            <NextLink href="/login" className="mt-3 inline-block text-sm text-brand underline">
+              Go to log in
+            </NextLink>
+          ) : null}
+        </div>
       </div>
     );
   }
+  if (!state) return <Spinner />;
   return (
-    <Inner state={state} setState={setState as (s: DemoState) => void}>
-      {children}
-    </Inner>
+    <BasesProvider value={live?.bases ?? DEMO_BASES}>
+      <Inner state={state} setState={setState as (s: DemoState) => void} live={live}>
+        {children}
+      </Inner>
+    </BasesProvider>
   );
 }
 
 function Inner({
   state,
   setState,
+  live,
   children,
 }: {
   state: DemoState;
   setState: (s: DemoState) => void;
+  live?: LiveBackend;
   children: ReactNode;
 }) {
   const stateRef = useRef(state);
@@ -101,9 +200,32 @@ function Inner({
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
-  const actions = useActions(stateRef, setState);
-  const me = state.staff.find((s) => s.id === state.viewAs) ?? state.staff[0];
-  const value = useMemo(() => ({ ...actions, state, me }), [actions, state, me]);
+  const local = useActions(stateRef, setState);
+  const sync = useLiveSync(live, stateRef, setState);
+  const actions = useMemo(() => (live && sync ? wrapLive(local, live, sync) : local), [local, live, sync]);
+  const liveInfo = useMemo<LiveInfo | null>(
+    () =>
+      live
+        ? {
+            kind: live.kind,
+            logout: live.logout,
+            trackOrder: live.trackOrder
+              ? async (orderNo, phone) => {
+                  const r = await live.trackOrder!(orderNo, phone);
+                  if (!r.token) return { error: r.error };
+                  const d = { ...stateRef.current, myOrders: [r.token, ...stateRef.current.myOrders.filter((t) => t !== r.token)] };
+                  stateRef.current = d;
+                  setState(d);
+                  await sync?.refresh();
+                  return { token: r.token };
+                }
+              : undefined,
+          }
+        : null,
+    [live, sync, setState],
+  );
+  const me = state.staff.find((s) => s.id === state.viewAs) ?? state.staff[0] ?? NOBODY;
+  const value = useMemo(() => ({ ...actions, state, me, live: liveInfo }), [actions, state, me, liveInfo]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -114,6 +236,99 @@ function Inner({
       <DemoContext.Provider value={value}>{children}</DemoContext.Provider>
     </NowContext.Provider>
   );
+}
+
+type Sync = {
+  /** The latest state (including changes not yet rendered). */
+  current: () => DemoState;
+  send: (name: string, args: unknown[], createdId: string | undefined, extra: unknown) => void;
+  refresh: () => Promise<void>;
+};
+
+/** Sends actions to the server one at a time, and applies the database's answer. */
+function useLiveSync(live: LiveBackend | undefined, stateRef: { current: DemoState }, setState: (s: DemoState) => void): Sync | null {
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef(0);
+
+  const sync = useMemo<Sync | null>(() => {
+    if (!live) return null;
+    const localBits = (): LocalBits => ({ cart: stateRef.current.cart, myOrders: stateRef.current.myOrders });
+    const apply = (server: DemoState) => {
+      // Only the latest answer is applied, so a slow reply never undoes a newer change on screen.
+      if (pending.current > 0) return;
+      const d = { ...server, ...localBits() };
+      stateRef.current = d;
+      setState(d);
+    };
+    return {
+      current: () => stateRef.current,
+      send(name, args, createdId, extra) {
+        pending.current += 1;
+        queue.current = queue.current.then(async () => {
+          let r: LiveResult;
+          try {
+            r = await live.call(name, args, createdId, extra, localBits());
+          } catch {
+            r = { error: "Couldn't reach the server. Your last change was not saved." };
+          }
+          pending.current -= 1;
+          if (r.error) toast(r.error, { tone: "error" });
+          if (r.notice) toast(r.notice, { tone: "info" });
+          if (r.state) apply(r.state);
+          else if (r.error && pending.current === 0) {
+            const again = await live.load(localBits()).catch(() => null);
+            if (again?.state) apply(again.state);
+          }
+        });
+      },
+      async refresh() {
+        if (pending.current > 0) return;
+        const r = await live.load(localBits()).catch(() => null);
+        if (r?.state) apply(r.state);
+      },
+    };
+  }, [live, stateRef, setState]);
+
+  // Pick up changes made elsewhere (new orders from customers, other staff, other tabs).
+  useEffect(() => {
+    if (!sync) return;
+    const t = setInterval(() => void sync.refresh(), 15_000);
+    const onFocus = () => void sync.refresh();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [sync]);
+
+  return sync;
+}
+
+/**
+ * In the live app every action first updates the screen (instantly, using the same rules as the demo)
+ * and is then sent to the server, whose answer replaces the screen's data.
+ * Records created in the browser carry their id to the server, so links keep working.
+ */
+function wrapLive(local: Actions, live: LiveBackend, sync: Sync): Actions {
+  const allowed = LIVE_ACTIONS[live.kind];
+  const out: Record<string, unknown> = {};
+  for (const [name, fn] of Object.entries(local)) {
+    if (LOCAL_ACTIONS.has(name)) {
+      out[name] = fn;
+    } else if (allowed.has(name)) {
+      out[name] = (...args: unknown[]) => {
+        const extra = name === "placeOrder" ? { cart: sync.current().cart.map(({ productId, variantId, qty }) => ({ productId, variantId, qty })) } : undefined;
+        const result = (fn as (...a: unknown[]) => unknown)(...args);
+        const createdId = result && typeof result === "object" && "id" in result ? String((result as { id: string }).id) : undefined;
+        sync.send(name, args, createdId, extra);
+        return result;
+      };
+    } else {
+      // Demo-only actions (reset, "viewing as"...) do nothing in the real app.
+      out[name] = () => undefined;
+    }
+  }
+  return out as Actions;
 }
 
 function useActions(stateRef: { current: DemoState }, setState: (s: DemoState) => void) {
@@ -144,11 +359,12 @@ function useActions(stateRef: { current: DemoState }, setState: (s: DemoState) =
     }
 
     function newOrder(d: Draft, o: Omit<Order, "id" | "orderNo" | "createdAt" | "history" | "status" | "branchId">): Order {
-      d.counter += 1;
+      // counter < 0: the real number is given by the server (public ordering page).
+      if (d.counter >= 0) d.counter += 1;
       const order: Order = {
         ...o,
         id: uid("o"),
-        orderNo: formatOrderNo("DS", d.counter),
+        orderNo: d.counter < 0 ? "Saving…" : formatOrderNo(d.settings.orderPrefix ?? "DS", d.counter),
         createdAt: now(),
         status: "pending",
         history: [{ status: "pending", at: now(), by: null }],
@@ -434,11 +650,11 @@ function useActions(stateRef: { current: DemoState }, setState: (s: DemoState) =
           if (t.id) {
             const i = d.tasks.findIndex((x) => x.id === t.id);
             if (i >= 0) d.tasks[i] = { ...d.tasks[i], ...t };
-          } else {
-            d.tasks.push({
-              id: uid("t"), notes: "", dueAt: now(), priority: "normal", status: "pending", source: "manual", createdAt: now(), ...t,
-            });
+            return { id: t.id };
           }
+          const task: Task = { id: uid("t"), notes: "", dueAt: now(), priority: "normal", status: "pending", source: "manual", createdAt: now(), ...t };
+          d.tasks.push(task);
+          return { id: task.id };
         }),
       setTaskStatus: (id: string, status: Task["status"]) =>
         update((d) => {
@@ -509,7 +725,8 @@ function useActions(stateRef: { current: DemoState }, setState: (s: DemoState) =
           const c = d.customers.find((x) => x.id === id);
           if (c) Object.assign(c, patch);
         }),
-      saveStaff: (s: Staff) =>
+      // The temporary password (new staff only) is used by the server, not by the demo.
+      saveStaff: (s: Staff, _tempPassword?: string) =>
         update((d) => {
           const i = d.staff.findIndex((x) => x.id === s.id);
           if (i >= 0) d.staff[i] = s;

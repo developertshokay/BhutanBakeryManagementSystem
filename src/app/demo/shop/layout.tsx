@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link, { usePathname } from "@/demo/nav-shim";
 import { useState } from "react";
 import { MapPin, Phone, ShoppingBag, Clock } from "lucide-react";
 import { useDemo } from "@/demo/store";

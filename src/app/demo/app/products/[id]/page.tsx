@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import Link, { useRouter } from "@/demo/nav-shim";
+import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, Plus, Trash2, X } from "lucide-react";
 import { useDemo } from "@/demo/store";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { Bike, CakeSlice, ChevronRight, Store } from "lucide-react";
 import type { OrderStatus } from "@/lib/demo-enums";
 import { formatNu } from "@/lib/money";

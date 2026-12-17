@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { formatNu } from "@/lib/money";
 import { buttonClass } from "@/components/ui/button";

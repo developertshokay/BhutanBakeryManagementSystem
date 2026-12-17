@@ -83,13 +83,15 @@ export const DASH_NAV: DashNavItem[] = [
 
 /** Shows the page only if the current demo role is allowed. */
 export function RequirePerm({ permission, children }: { permission: Permission; children: ReactNode }) {
-  const { me } = useDemo();
+  const { me, live } = useDemo();
   if (can(me.role, permission)) return <>{children}</>;
   return (
     <div className="grid place-items-center rounded-2xl border border-dashed border-line bg-surface px-6 py-16 text-center">
       <Lock className="mb-3 size-8 text-muted" />
       <p className="font-medium">This page isn&apos;t available for your role</p>
-      <p className="mt-1 text-sm text-muted">Switch to Owner or Manager with &ldquo;Viewing as&rdquo; at the top.</p>
+      <p className="mt-1 text-sm text-muted">
+        {live ? "Ask the bakery owner if you need access." : <>Switch to Owner or Manager with &ldquo;Viewing as&rdquo; at the top.</>}
+      </p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Phone } from "lucide-react";
 import { useDemo } from "@/demo/store";

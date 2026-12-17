@@ -13,7 +13,7 @@ cp .env.example .env        # local defaults work as-is
 pnpm db:up                  # PostgreSQL 16 in Docker on port 5433
 pnpm db:migrate             # tables + Row-Level Security + payment triggers
 pnpm db:migrate:test        # same for the test database
-pnpm db:seed                # demo data (dev only)
+pnpm db:seed                # demo data (dev only); `pnpm db:reset` wipes and re-seeds
 pnpm dev                    # http://localhost:3000
 ```
 
@@ -25,6 +25,25 @@ Demo logins (password `bakery-demo-123`):
 | Owner, Druk Sweets | 17000002 | /app |
 | Cashier | 17000003 | /app |
 | Baker | 17000004 | /app |
+
+## What runs where
+
+| URL | What | Data |
+|---|---|---|
+| `/<bakery-slug>` (e.g. `/druk-sweets`) | Customer ordering page | Live database |
+| `/app` | Bakery dashboard (owner, manager, cashier, baker) | Live database |
+| `/admin` | Super Admin panel | Live database |
+| `/demo` | Clickable demo of all three, no login | Browser only (localStorage) |
+
+The live routes reuse the same screens as `/demo`. In live mode, the shared store
+(`src/demo/store.tsx`) updates the screen right away, then sends each change to a
+server action (`src/server/bakery/actions.ts`, `src/server/platform/shop-actions.ts`,
+`src/server/admin/platform-actions.ts`). The server checks the user's role, saves the change
+and returns fresh data. Prices, order numbers, stock and payment status are always worked out
+on the server, never taken from the browser. Screens refresh every 15 seconds and when the window regains focus.
+
+Uploaded images (product photos, cake references, payment screenshots, QR codes) are saved
+in `./storage` (or `STORAGE_DIR`) and served from `/files/<key>`.
 
 ## Checks
 
@@ -66,4 +85,5 @@ If the app role needs access, add a GRANT for the new table to `db/security.sql`
 
 * Create the `bakery_app` role on the managed database yourself (see `db/init/01-roles.sql`),
   with a strong password. Run migrations with the owner account (`DATABASE_ADMIN_URL`).
-* Never run `pnpm db:seed` in production.
+* Never run `pnpm db:seed` or `pnpm db:reset` in production.
+* `./storage` is local disk. Move uploads to object storage (S3/R2) before running more than one server.

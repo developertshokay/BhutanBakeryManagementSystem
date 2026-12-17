@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link, { usePathname } from "@/demo/nav-shim";
 import { useEffect, useRef, useState } from "react";
-import { Bell, ChevronDown, ExternalLink, MoreHorizontal, X } from "lucide-react";
+import { Bell, ChevronDown, ExternalLink, LogOut, MoreHorizontal, X } from "lucide-react";
 import { useDemo } from "@/demo/store";
 import { DASH_NAV } from "@/demo/app/nav";
 import { Avatar } from "@/demo/ui";
@@ -28,7 +27,7 @@ export default function DashLayout({ children }: { children: React.ReactNode }) 
           <span className="grid size-9 place-items-center rounded-xl bg-brand font-semibold text-white">{state.settings.name[0]}</span>
           <div className="min-w-0">
             <p className="truncate font-semibold leading-tight">{state.settings.name}</p>
-            <p className="text-xs text-muted">Norzin Lam (Main)</p>
+            <p className="truncate text-xs text-muted">{(state.branches.find((b) => b.id === me.branchId) ?? state.branches[0])?.name}</p>
           </div>
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="Dashboard">
@@ -61,7 +60,10 @@ export default function DashLayout({ children }: { children: React.ReactNode }) 
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:pb-10">
+          <StatusBanner />
+          {children}
+        </main>
       </div>
 
       {/* Mobile bottom nav */}
@@ -110,8 +112,22 @@ export default function DashLayout({ children }: { children: React.ReactNode }) 
   );
 }
 
+/** Live app: tells the owner why customers can't order yet. */
+function StatusBanner() {
+  const { state, live } = useDemo();
+  const status = state.platform.bakeries[0]?.status;
+  if (!live || !status || status === "active") return null;
+  const text =
+    status === "pending"
+      ? "Your bakery is waiting for activation by the platform team. You can set up your menu, staff and payment QR codes now; customers can order once it's activated."
+      : status === "suspended"
+        ? "Your account is suspended, so customers can't place orders. Please renew your subscription or contact support."
+        : "This bakery account is closed.";
+  return <p className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{text}</p>;
+}
+
 function TopBar() {
-  const { state, me, setViewAs, markAllRead } = useDemo();
+  const { state, me, setViewAs, markAllRead, live } = useDemo();
   const [roleOpen, setRoleOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const unread = state.notifications.filter((n) => !n.read).length;
@@ -184,11 +200,23 @@ function TopBar() {
               <Avatar name={me.name} />
               <span className="hidden text-left sm:block">
                 <span className="block text-sm font-medium leading-tight">{me.name}</span>
-                <span className="block text-xs text-muted">Viewing as {ROLE_LABELS[me.role]}</span>
+                <span className="block text-xs text-muted">{live ? ROLE_LABELS[me.role] : `Viewing as ${ROLE_LABELS[me.role]}`}</span>
               </span>
               <ChevronDown className="size-4 text-muted" />
             </button>
-            {roleOpen ? (
+            {roleOpen && live ? (
+              <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+                <div className="border-b border-line px-4 py-3">
+                  <p className="text-sm font-medium">{me.name}</p>
+                  <p className="text-xs text-muted">
+                    {ROLE_LABELS[me.role]} · {state.settings.name}
+                  </p>
+                </div>
+                <button onClick={() => void live.logout?.()} className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm hover:bg-canvas">
+                  <LogOut className="size-4" /> Log out
+                </button>
+              </div>
+            ) : roleOpen ? (
               <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
                 <p className="border-b border-line px-4 py-2.5 text-xs text-muted">
                   Demo: switch staff member to see what each role can do.

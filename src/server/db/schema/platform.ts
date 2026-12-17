@@ -83,6 +83,18 @@ export const sessions = pgTable(
 /* Bakeries (tenants)                                                   */
 /* ------------------------------------------------------------------ */
 
+/** Subscription plans offered to bakeries. Reference data, edited by the platform team. */
+export const plans = pgTable("plans", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** In chhetrum per month. */
+  priceMonthly: integer().notNull(),
+  maxBranches: integer().notNull(),
+  maxStaff: integer().notNull(),
+  features: jsonb().$type<string[]>().default([]).notNull(),
+  sortOrder: integer().default(0).notNull(),
+});
+
 export type OpeningHours = Record<
   "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun",
   { open: string; close: string; closed: boolean }
@@ -119,6 +131,14 @@ export const bakeries = pgTable(
     customCakeLeadDays: integer().default(2).notNull(),
     acceptsCustomCakes: boolean().default(true).notNull(),
     status: bakeryStatusEnum().default("pending").notNull(),
+    /** Platform-controlled: bakeries cannot change these themselves. */
+    planId: text()
+      .default("plan-basic")
+      .notNull()
+      .references(() => plans.id),
+    subscriptionExpiresAt: timestamp({ withTimezone: true })
+      .default(sql`now() + interval '30 days'`)
+      .notNull(),
     ...timestamps,
   },
   (t) => [
@@ -157,6 +177,7 @@ export const memberships = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: roleEnum().notNull(),
+    branchId: uuid().references(() => branches.id, { onDelete: "set null" }),
     isActive: boolean().default(true).notNull(),
     ...timestamps,
   },
@@ -206,3 +227,53 @@ export const platformAuditLog = pgTable("platform_audit_log", {
   data: jsonb().$type<Record<string, unknown>>(),
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 });
+
+/* ------------------------------------------------------------------ */
+/* Subscription billing and support (platform team <-> bakeries)        */
+/* ------------------------------------------------------------------ */
+
+export const subscriptionInvoices = pgTable(
+  "subscription_invoices",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bakeryId: uuid()
+      .notNull()
+      .references(() => bakeries.id, { onDelete: "cascade" }),
+    planId: text()
+      .notNull()
+      .references(() => plans.id),
+    months: integer().default(1).notNull(),
+    /** In chhetrum. */
+    amount: integer().notNull(),
+    status: text().$type<"paid" | "due" | "overdue">().default("due").notNull(),
+    /** JR number of the bakery's transfer. */
+    referenceNo: text(),
+    issuedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    paidAt: timestamp({ withTimezone: true }),
+    recordedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    index("subscription_invoices_bakery_idx").on(t.bakeryId),
+    check("subscription_invoices_amount_pos", sql`${t.amount} > 0`),
+  ],
+);
+
+export type TicketReply = { by: string; at: string; body: string };
+
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    bakeryId: uuid()
+      .notNull()
+      .references(() => bakeries.id, { onDelete: "cascade" }),
+    subject: text().notNull(),
+    body: text().notNull(),
+    status: text().$type<"open" | "in_progress" | "resolved">().default("open").notNull(),
+    priority: text().$type<"low" | "normal" | "high">().default("normal").notNull(),
+    createdBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    replies: jsonb().$type<TicketReply[]>().default([]).notNull(),
+    ...timestamps,
+  },
+  (t) => [index("support_tickets_bakery_idx").on(t.bakeryId)],
+);

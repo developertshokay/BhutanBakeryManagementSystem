@@ -2,7 +2,7 @@
 export const RESERVED_SLUGS = new Set([
   "app", "admin", "api", "login", "logout", "signup", "register", "pricing", "about", "contact",
   "help", "support", "terms", "privacy", "static", "public", "assets", "files", "_next", "order",
-  "orders", "track", "dashboard", "settings", "www", "mail", "blog",
+  "orders", "track", "dashboard", "settings", "www", "mail", "blog", "demo", "favicon.ico",
 ]);
 
 /** "Sweet Café & Bakery" -> "sweet-cafe-bakery" */

@@ -303,18 +303,20 @@ export function Modal({
 
 /* ---------------- toast ---------------- */
 
-type ToastMsg = { id: number; text: string };
-const listeners = new Set<(t: ToastMsg) => void>();
-export function toast(text: string) {
-  const t = { id: Date.now() + Math.random(), text };
-  listeners.forEach((l) => l(t));
+type ToastMsg = { id: number; text: string; tone: "ok" | "error" | "info" };
+const listeners = new Set<(t: ToastMsg, ms: number) => void>();
+/** Shows a short message. Errors and info (e.g. a temporary password) stay on screen longer. */
+export function toast(text: string, opts: { tone?: ToastMsg["tone"]; ms?: number } = {}) {
+  const tone = opts.tone ?? "ok";
+  const t = { id: Date.now() + Math.random(), text, tone };
+  listeners.forEach((l) => l(t, opts.ms ?? (tone === "ok" ? 3200 : tone === "error" ? 6000 : 15000)));
 }
 export function Toaster() {
   const [items, setItems] = useState<ToastMsg[]>([]);
   useEffect(() => {
-    const l = (t: ToastMsg) => {
+    const l = (t: ToastMsg, ms: number) => {
       setItems((s) => [...s, t]);
-      setTimeout(() => setItems((s) => s.filter((x) => x.id !== t.id)), 3200);
+      setTimeout(() => setItems((s) => s.filter((x) => x.id !== t.id)), ms);
     };
     listeners.add(l);
     return () => void listeners.delete(l);
@@ -322,9 +324,16 @@ export function Toaster() {
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6">
       {items.map((t) => (
-        <div key={t.id} className="flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm text-white shadow-lg">
-          <CheckCircle2 className="size-4 text-emerald-400" />
-          {t.text}
+        <div
+          key={t.id}
+          role={t.tone === "error" ? "alert" : undefined}
+          className={cn(
+            "pointer-events-auto flex max-w-lg items-start gap-2 rounded-xl px-4 py-2.5 text-sm text-white shadow-lg",
+            t.tone === "error" ? "bg-red-700" : "bg-ink",
+          )}
+        >
+          {t.tone === "error" ? <X className="mt-0.5 size-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-400" />}
+          <span className="select-text">{t.text}</span>
         </div>
       ))}
     </div>

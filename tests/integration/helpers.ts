@@ -17,7 +17,8 @@ export function testDbs() {
 export async function resetDb(systemDb: ReturnType<typeof testDbs>["systemDb"]) {
   await systemDb.execute(sql`
     DO $$ DECLARE r record; BEGIN
-      FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+      -- plans is reference data created by the migration; keep it.
+      FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'plans' LOOP
         EXECUTE format('TRUNCATE TABLE %I CASCADE', r.tablename);
       END LOOP;
     END $$;`);

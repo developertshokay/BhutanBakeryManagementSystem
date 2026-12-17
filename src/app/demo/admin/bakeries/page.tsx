@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { useState } from "react";
 import { ExternalLink, Plus, Search } from "lucide-react";
 import { useDemo, useNow } from "@/demo/store";
@@ -114,7 +114,7 @@ export default function AdminBakeries() {
 }
 
 function BakeryDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const { state, setBakeryStatus, changePlan } = useDemo();
+  const { state, setBakeryStatus, changePlan, live } = useDemo();
   const [confirm, setConfirm] = useState<Status | null>(null);
   const b = state.platform.bakeries.find((x) => x.id === id)!;
   return (
@@ -168,7 +168,13 @@ function BakeryDetail({ id, onClose }: { id: string; onClose: () => void }) {
               {VERB[s]}
             </Button>
           ))}
-          {b.id === "pb-1" ? (
+          {live ? (
+            b.status === "active" ? (
+              <a href={`/${b.slug}`} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-sm text-brand hover:underline">
+                Open ordering page <ExternalLink className="size-4" />
+              </a>
+            ) : null
+          ) : b.id === "pb-1" ? (
             <Link href="/demo/app" className="ml-auto inline-flex items-center gap-1 text-sm text-brand hover:underline">
               Open their dashboard <ExternalLink className="size-4" />
             </Link>
@@ -207,7 +213,7 @@ function BakeryDetail({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function RegisterBakery({ onClose }: { onClose: () => void }) {
-  const { state, registerBakery } = useDemo();
+  const { state, registerBakery, live } = useDemo();
   const [d, setD] = useState({ name: "", dzongkhag: "Thimphu", owner: "", phone: "", planId: "plan-standard" });
   const [err, setErr] = useState("");
   return (
@@ -224,7 +230,8 @@ function RegisterBakery({ onClose }: { onClose: () => void }) {
               if (!d.name.trim() || !d.owner.trim()) return setErr("Enter the bakery and owner names");
               if (!phone) return setErr("Enter a valid Bhutan phone number");
               registerBakery({ ...d, phone });
-              toast(`${d.name} registered and activated. Login details sent by SMS.`);
+              // Live: the server replies with the owner's temporary login details.
+              if (!live) toast(`${d.name} registered and activated. Login details sent by SMS.`);
               onClose();
             }}
           >

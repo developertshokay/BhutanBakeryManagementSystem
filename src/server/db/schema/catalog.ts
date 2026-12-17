@@ -11,6 +11,8 @@ export const categories = pgTable(
       .references(() => bakeries.id, { onDelete: "cascade" }),
     name: text().notNull(),
     slug: text().notNull(),
+    /** Placeholder artwork used when there is no photo: cake, pastry, bread, cookie, cupcake, custom */
+    art: text().default("cake").notNull(),
     sortOrder: integer().default(0).notNull(),
     isActive: boolean().default(true).notNull(),
     ...timestamps,
@@ -36,6 +38,9 @@ export const products = pgTable(
     isDailySpecial: boolean().default(false).notNull(),
     /** Archived products are hidden everywhere but kept for order history. */
     isArchived: boolean().default(false).notNull(),
+    /** Placeholder artwork (shape and colour hue) shown when there is no photo. */
+    art: text().default("cake").notNull(),
+    hue: integer().default(30).notNull(),
     sortOrder: integer().default(0).notNull(),
     ...timestamps,
   },

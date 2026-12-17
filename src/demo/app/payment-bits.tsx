@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { useState } from "react";
 import { Banknote, Check, ImageIcon, QrCode, Undo2, X } from "lucide-react";
 import { can } from "@/lib/permissions";

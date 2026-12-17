@@ -19,7 +19,18 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   customers, order_items, custom_cake_requests, order_images, payment_qr_codes, tasks
 TO bakery_app;
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  suppliers, ingredients, recipe_items, notifications
+TO bakery_app;
+
 GRANT SELECT, INSERT, UPDATE ON bakery_counters TO bakery_app;
+
+-- Stock history is append-only.
+GRANT SELECT, INSERT ON stock_moves TO bakery_app;
+
+-- Platform data a bakery may read about itself (filtered by RLS where it has a bakery_id).
+GRANT SELECT ON plans, subscription_invoices TO bakery_app;
+GRANT SELECT, INSERT ON support_tickets TO bakery_app;
 
 -- Append-only logs.
 GRANT SELECT, INSERT ON activity_log, order_status_history TO bakery_app;
@@ -28,7 +39,7 @@ GRANT SELECT, INSERT ON activity_log, order_status_history TO bakery_app;
 GRANT SELECT, INSERT, UPDATE ON payments TO bakery_app;
 
 -- Bakeries: a bakery can read itself and edit its own profile,
--- but NOT its slug, status or id (platform-controlled).
+-- but NOT its slug, status, plan, subscription expiry or id (platform-controlled).
 GRANT SELECT ON bakeries TO bakery_app;
 DO $$
 BEGIN
@@ -37,7 +48,7 @@ BEGIN
                   string_agg(quote_ident(column_name), ', '))
     FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'bakeries'
-      AND column_name NOT IN ('id', 'slug', 'status', 'created_at')
+      AND column_name NOT IN ('id', 'slug', 'status', 'plan_id', 'subscription_expires_at', 'created_at')
   );
 END $$;
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { useState } from "react";
 import { ChevronRight, Repeat, Search } from "lucide-react";
 import { useDemo } from "@/demo/store";

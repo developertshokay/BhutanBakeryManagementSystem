@@ -40,6 +40,7 @@ export const customers = pgTable(
     name: text().notNull(),
     phone: text().notNull(),
     notes: text(),
+    preferences: text(),
     ...timestamps,
   },
   (t) => [uniqueIndex("customers_bakery_phone_uq").on(t.bakeryId, t.phone)],
@@ -92,6 +93,8 @@ export const orders = pgTable(
     /** Staff-only notes. */
     internalNotes: text(),
     cancelReason: text(),
+    /** Ingredients for this order have been taken out of stock (on completion). */
+    stockDeducted: boolean().default(false).notNull(),
     confirmedAt: timestamp({ withTimezone: true }),
     completedAt: timestamp({ withTimezone: true }),
     ...timestamps,
@@ -234,7 +237,9 @@ export const paymentQrCodes = pgTable(
       .references(() => bakeries.id, { onDelete: "cascade" }),
     label: text().notNull(), // e.g. "Bank of Bhutan (mBoB)"
     accountName: text(),
-    storageKey: text().notNull(),
+    accountNo: text(),
+    /** Uploaded QR image. Optional: without it the account details are shown. */
+    storageKey: text(),
     isActive: boolean().default(true).notNull(),
     sortOrder: integer().default(0).notNull(),
     ...timestamps,

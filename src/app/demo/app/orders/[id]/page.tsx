@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, Bike, CakeSlice, MessageSquare, Phone, Plus, Store, Undo2, User } from "lucide-react";

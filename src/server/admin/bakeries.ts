@@ -1,40 +1,9 @@
 import "server-only";
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { systemDb } from "@/server/db/system";
-import { bakeries, memberships, orders, platformAuditLog, users } from "@/server/db/schema";
+import { bakeries, platformAuditLog } from "@/server/db/schema";
 
 export type BakeryStatus = (typeof bakeries.$inferSelect)["status"];
-
-/** All bakeries with owner contact and order counts, newest first. */
-export async function listBakeries() {
-  const ownerUser = sql`(SELECT u.name || ' · ' || coalesce(u.phone, u.email)
-      FROM ${memberships} m JOIN ${users} u ON u.id = m.user_id
-      WHERE m.bakery_id = bakeries.id AND m.role = 'owner' ORDER BY m.created_at LIMIT 1)`;
-  const orderCount = sql<number>`(SELECT count(*) FROM ${orders} o WHERE o.bakery_id = bakeries.id)`;
-
-  return systemDb()
-    .select({
-      id: bakeries.id,
-      name: bakeries.name,
-      slug: bakeries.slug,
-      dzongkhag: bakeries.dzongkhag,
-      status: bakeries.status,
-      createdAt: bakeries.createdAt,
-      owner: ownerUser.mapWith(String),
-      orders: orderCount.mapWith(Number),
-    })
-    .from(bakeries)
-    .orderBy(desc(bakeries.createdAt));
-}
-
-export async function platformCounts() {
-  const rows = await systemDb()
-    .select({ status: bakeries.status, n: count() })
-    .from(bakeries)
-    .groupBy(bakeries.status);
-  const by = Object.fromEntries(rows.map((r) => [r.status, r.n])) as Partial<Record<BakeryStatus, number>>;
-  return { total: rows.reduce((s, r) => s + r.n, 0), ...by };
-}
 
 const ALLOWED: Record<BakeryStatus, BakeryStatus[]> = {
   pending: ["active", "deactivated"],

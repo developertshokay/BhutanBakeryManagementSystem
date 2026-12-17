@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link, { usePathname } from "@/demo/nav-shim";
 import { LifeBuoy, LayoutDashboard, Receipt, Store } from "lucide-react";
 import { useDemo } from "@/demo/store";
 import { Logo } from "@/components/logo";
@@ -9,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { state } = useDemo();
+  const { state, live } = useDemo();
   const openTickets = state.platform.tickets.filter((t) => t.status !== "resolved").length;
   const pending = state.platform.bakeries.filter((b) => b.status === "pending").length;
   const tabs = [
@@ -26,7 +25,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Logo href="/demo/admin" />
             <span className="rounded-md bg-ink px-2 py-0.5 text-xs font-medium text-white">Super Admin</span>
           </div>
-          <span className="hidden text-sm text-muted sm:block">Platform team</span>
+          {live?.logout ? (
+            <button onClick={() => void live.logout?.()} className="text-sm text-muted hover:text-ink">
+              Log out
+            </button>
+          ) : (
+            <span className="hidden text-sm text-muted sm:block">Platform team</span>
+          )}
         </div>
         <nav className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6">
           {tabs.map((t) => {

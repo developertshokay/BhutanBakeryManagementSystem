@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { useState } from "react";
 import { ExternalLink, Plus, QrCode, Trash2, X } from "lucide-react";
 import { useDemo, useNow } from "@/demo/store";

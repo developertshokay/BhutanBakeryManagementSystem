@@ -165,8 +165,9 @@ function StaffForm({ staff, onClose }: { staff: Staff; onClose: () => void }) {
               const phone = normalizeBhutanPhone(d.phone);
               if (!d.name.trim()) return setErr("Enter a name");
               if (!phone) return setErr("Enter a valid Bhutan phone number");
-              saveStaff({ ...d, name: d.name.trim(), phone });
-              if (isNew) setTempPassword(`bake-${Math.random().toString(36).slice(2, 8)}`);
+              const password = isNew ? newTempPassword() : undefined;
+              saveStaff({ ...d, name: d.name.trim(), phone }, password);
+              if (password) setTempPassword(password);
               else {
                 toast("Staff member updated");
                 onClose();
@@ -212,4 +213,11 @@ function StaffForm({ staff, onClose }: { staff: Staff; onClose: () => void }) {
       </div>
     </Modal>
   );
+}
+
+/** A temporary password the new staff member changes on first login, e.g. "bake-k3m9q2xa". */
+function newTempPassword(): string {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `bake-${[...bytes].map((b) => chars[b % chars.length]).join("")}`;
 }

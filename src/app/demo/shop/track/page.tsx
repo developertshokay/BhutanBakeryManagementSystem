@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link, { useRouter } from "@/demo/nav-shim";
 import { useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { useDemo } from "@/demo/store";
@@ -14,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FormAlert, Input } from "@/components/ui/form";
 
 export default function TrackPage() {
-  const { state } = useDemo();
+  const { state, live } = useDemo();
+  const [busy, setBusy] = useState(false);
   const router = useRouter();
   const [no, setNo] = useState("");
   const [phone, setPhone] = useState("");
@@ -29,9 +29,17 @@ export default function TrackPage() {
         <p className="mt-1 text-sm text-muted">Enter your order number and the phone number you ordered with.</p>
         <form
           className="mt-5 space-y-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             const p = normalizeBhutanPhone(phone);
+            if (live?.trackOrder) {
+              if (!p) return setErr("Enter the phone number you ordered with.");
+              setBusy(true);
+              const r = await live.trackOrder(no, p);
+              setBusy(false);
+              if (!r.token) return setErr(r.error ?? "Order not found.");
+              return router.push(`/demo/shop/order/${r.token}`);
+            }
             const o = state.orders.find((x) => x.orderNo.toLowerCase() === no.trim().toLowerCase() && x.phone === p);
             if (!o) return setErr("We couldn't find an order with that number and phone. Please check both.");
             router.push(`/demo/shop/order/${o.id}`);
@@ -44,11 +52,11 @@ export default function TrackPage() {
           <Field id="phone" label="Phone number">
             <Input id="phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="17123456" />
           </Field>
-          <Button type="submit" size="lg" className="w-full">
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
             <Search className="size-4" /> Find my order
           </Button>
         </form>
-        {sample ? (
+        {sample && !live ? (
           <p className="mt-4 rounded-xl bg-canvas p-3 text-xs text-muted">
             Demo tip: try <strong className="text-ink">{sample.orderNo}</strong> with phone{" "}
             <strong className="text-ink">{sample.phone.replace("+975", "")}</strong>.

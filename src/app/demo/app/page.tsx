@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { AlertTriangle, ArrowRight, CakeSlice, CheckCircle2, ClipboardList, PackageOpen, Plus, ReceiptText, Wallet } from "lucide-react";
 import { useDemo, useNow } from "@/demo/store";
 import { firstName, isActiveOrder, isSale, paymentSummary, staffName } from "@/demo/logic";

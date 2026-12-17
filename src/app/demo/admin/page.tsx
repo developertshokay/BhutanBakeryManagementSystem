@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/demo/nav-shim";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { useDemo, useNow } from "@/demo/store";
 import { BarList, ColumnChart } from "@/demo/app/charts";

@@ -178,6 +178,8 @@ export type BakerySettings = {
   acceptsCustomCakes: boolean;
   brandColor: string;
   logo?: string;
+  /** Prefix of order numbers, e.g. "DS" -> DS-00042. */
+  orderPrefix?: string;
 };
 
 export type Notification = {
