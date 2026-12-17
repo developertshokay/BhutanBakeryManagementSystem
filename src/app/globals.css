@@ -1,26 +1,36 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Warm, calm palette: cream background, deep brown text, caramel accent. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: #faf7f2;
+  --color-surface: #ffffff;
+  --color-ink: #1f1a17;
+  --color-muted: #6b625b;
+  --color-line: #e8e1d8;
+  --color-brand: #a1520f;
+  --color-brand-dark: #82410a;
+  --color-brand-soft: #fbf1e4;
+  --color-ok: #15803d;
+  --color-ok-soft: #ecfdf3;
+  --color-warn: #b45309;
+  --color-warn-soft: #fff7e6;
+  --color-bad: #b91c1c;
+  --color-bad-soft: #fef2f2;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* Visible keyboard focus everywhere. */
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
