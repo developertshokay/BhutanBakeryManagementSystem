@@ -399,12 +399,12 @@ async function shrinkImage(file: File, max = 640): Promise<string> {
 
 export function Stat({ label, value, sub, icon }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
+    <div className="min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm text-muted">{label}</p>
-        {icon ? <span className="text-muted">{icon}</span> : null}
+        <p className="min-w-0 text-sm wrap-anywhere text-muted">{label}</p>
+        {icon ? <span className="shrink-0 text-muted">{icon}</span> : null}
       </div>
-      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <p className="mt-2 text-lg font-semibold wrap-anywhere tabular-nums tracking-tight sm:text-2xl">{value}</p>
       {sub ? <p className="mt-0.5 text-xs text-muted">{sub}</p> : null}
     </div>
   );

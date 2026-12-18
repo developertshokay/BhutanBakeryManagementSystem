@@ -85,7 +85,7 @@ export default function DashLayout({ children }: { children: React.ReactNode }) 
       {moreOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setMoreOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-surface p-4 pb-8">
+          <div className="absolute inset-x-0 bottom-0 max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
             <div className="mb-3 flex items-center justify-between">
               <p className="font-semibold">All sections</p>
               <button onClick={() => setMoreOpen(false)} aria-label="Close" className="p-1">
@@ -145,16 +145,16 @@ function TopBar() {
   }, []);
 
   return (
-    <header ref={ref} className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
+    <header ref={ref} className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <div className="flex items-center gap-2 lg:hidden">
-          <span className="grid size-8 place-items-center rounded-lg bg-brand text-sm font-semibold text-white">{state.settings.name[0]}</span>
-          <span className="font-semibold">{state.settings.name}</span>
+        <div className="flex min-w-0 items-center gap-2 lg:hidden">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand text-sm font-semibold text-white">{state.settings.name[0]}</span>
+          <span className="truncate font-semibold">{state.settings.name}</span>
         </div>
         <p className="hidden text-sm text-muted lg:block">{formatDateTime(new Date())}</p>
 
-        <div className="flex items-center gap-1">
-          <div className="relative">
+        <div className="flex shrink-0 items-center gap-1">
+          <div className="sm:relative">
             <button
               onClick={() => {
                 setBellOpen((o) => !o);
@@ -167,14 +167,14 @@ function TopBar() {
               {unread ? <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-bad ring-2 ring-surface" /> : null}
             </button>
             {bellOpen ? (
-              <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+              <div className="absolute inset-x-4 top-full mt-2 flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xl sm:inset-x-auto sm:right-0 sm:w-80">
                 <div className="flex items-center justify-between border-b border-line px-4 py-3">
                   <p className="font-semibold">Notifications</p>
                   <button onClick={markAllRead} className="text-xs text-brand hover:underline">
                     Mark all read
                   </button>
                 </div>
-                <ul className="max-h-96 divide-y divide-line overflow-y-auto">
+                <ul className="min-h-0 max-h-96 divide-y divide-line overflow-y-auto overscroll-contain">
                   {state.notifications.slice(0, 12).map((n) => (
                     <li key={n.id}>
                       <Link href={n.href} onClick={() => setBellOpen(false)} className={cn("block px-4 py-3 hover:bg-canvas", !n.read && "bg-brand-soft/50")}>
@@ -198,14 +198,14 @@ function TopBar() {
               className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-2 hover:bg-black/5"
             >
               <Avatar name={me.name} />
-              <span className="hidden text-left sm:block">
-                <span className="block text-sm font-medium leading-tight">{me.name}</span>
+              <span className="hidden max-w-40 text-left sm:block">
+                <span className="block truncate text-sm font-medium leading-tight">{me.name}</span>
                 <span className="block text-xs text-muted">{live ? ROLE_LABELS[me.role] : `Viewing as ${ROLE_LABELS[me.role]}`}</span>
               </span>
               <ChevronDown className="size-4 text-muted" />
             </button>
             {roleOpen && live ? (
-              <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+              <div className="absolute right-0 mt-2 max-h-[calc(100dvh-5rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-xl">
                 <div className="border-b border-line px-4 py-3">
                   <p className="text-sm font-medium">{me.name}</p>
                   <p className="text-xs text-muted">
@@ -217,7 +217,7 @@ function TopBar() {
                 </button>
               </div>
             ) : roleOpen ? (
-              <div className="absolute right-0 mt-2 w-72 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+              <div className="absolute right-0 mt-2 max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-xl">
                 <p className="border-b border-line px-4 py-2.5 text-xs text-muted">
                   Demo: switch staff member to see what each role can do.
                 </p>
